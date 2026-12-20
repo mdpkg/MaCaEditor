@@ -53,6 +53,24 @@ test("standard themes, 4:3/16:9, MathJax, sanitized SVG and backgrounds render o
   assert.equal(await page.evaluate(() => window.attacked), undefined);
 });
 
+test("frontmatter CSS styles the slide body in split preview and updates with edits", async (t) => {
+  const page = await fixture(t);
+  const source = "---\nmarp: true\nstyle: |\n  section h1 { color: #123456; }\n  p { letter-spacing: 2px; }\n---\n# First\n\nBody\n\n---\n# Second";
+  await page.evaluate((source) => window.MacaMarpFrame.mount(source), source);
+  const frame = page.frameLocator("iframe");
+  for (const heading of ["First", "Second"]) {
+    assert.equal(await frame.getByRole("heading", { name: heading }).evaluate((element) => getComputedStyle(element).color), "rgb(18, 52, 86)");
+  }
+  assert.equal(await frame.getByText("Body", { exact: true }).evaluate((element) => getComputedStyle(element).letterSpacing), "2px");
+
+  await page.evaluate((source) => window.MacaMarpFrame.replaceSource(source.replace("#123456", "#654321").replace("# First", "# Updated")), source);
+  assert.equal(await frame.getByRole("heading", { name: "Updated" }).evaluate((element) => getComputedStyle(element).color), "rgb(101, 67, 33)");
+
+  await page.evaluate(() => window.MacaMarpFrame.replaceSource("---\nmarp: true\n---\n# Reset"));
+  const resetColor = await frame.getByRole("heading", { name: "Reset" }).evaluate((element) => getComputedStyle(element).color);
+  assert.notEqual(resetColor, "rgb(101, 67, 33)");
+});
+
 test("real CodeMirror and iframe synchronize by slide, retain positions on edits and route links", async (t) => {
   const page = await fixture(t);
   const source = '---\nmarp: true\n---\n' + Array.from({ length: 12 }, (_, index) => `# Slide ${index + 1}\n\n${"Paragraph text.\n\n".repeat(10)}`).join('\n---\n');

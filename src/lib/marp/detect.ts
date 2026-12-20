@@ -2,7 +2,7 @@ import { isAlias, isMap, parseDocument, visit } from "yaml";
 import { isMarkdownPath } from "../markdown";
 
 /** Detection is derived from source; never changes the document or manifest. */
-export function detectMarp(markdown: string, path = "document.md"): { marp: boolean; warning?: string } {
+export function detectMarp(markdown: string, path = "document.md"): { marp: boolean; warning?: string; style?: string } {
   if (!isMarkdownPath(path)) return { marp: false };
   const source = markdown.startsWith("\uFEFF") ? markdown.slice(1) : markdown;
   const lines = source.slice(0, 65_544).split(/\r?\n/);
@@ -17,7 +17,9 @@ export function detectMarp(markdown: string, path = "document.md"): { marp: bool
     let alias = false;
     visit(document, (_, node) => { if (isAlias(node)) alias = true; });
     if (document.errors.length || document.warnings.length || alias) return { marp: false, warning };
-    return { marp: isMap(document.contents) && document.get("marp") === true };
+    if (!isMap(document.contents) || document.get("marp") !== true) return { marp: false };
+    const style = document.get("style");
+    return typeof style === "string" ? { marp: true, style } : { marp: true };
   } catch {
     return { marp: false, warning };
   }
