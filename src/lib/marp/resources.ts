@@ -1,4 +1,4 @@
-import { generate, parse, walk, type CssNode, type List, type ListItem } from "css-tree";
+import { generate, ident, parse, walk, type CssNode, type List, type ListItem } from "css-tree";
 import type { FileInfo } from "../../types";
 import { resolvePackagePath } from "../markdown";
 import { imageMediaType } from "../document";
@@ -25,10 +25,42 @@ function rasterMatches(path: string, base64: string): boolean {
   }
 }
 
-/** Connect generated URLs to existing package files; not a general CSS sanitizer.
- * Only official theme CSS reaches this function. Document styles are disabled.
- * CSP is the final network boundary, including unsupported CSS URL syntax.
- */
+function rewriteCss(
+  value: string,
+  context: "stylesheet" | "declarationList",
+  rewriteUrl: (url: string) => string,
+  warnings: Set<string>,
+): string {
+  try {
+    const tree = parse(value, { context, parseCustomProperty: true });
+    walk(tree, {
+      enter(node: CssNode, item: ListItem<CssNode>, list: List<CssNode>) {
+        if (node.type === "Atrule" && ["import", "font-face"].includes(ident.decode(node.name).toLowerCase()) && item && list) { list.remove(item); return walk.skip; }
+        if (node.type === "Declaration") {
+          let raw = false;
+          walk(node.value, (child) => { if (child.type === "Raw") raw = true; });
+          if (raw && item && list) { list.remove(item); return walk.skip; }
+        }
+        if (node.type === "Url" && node.value && !node.value.startsWith("#")) node.value = rewriteUrl(node.value);
+      },
+    });
+    return generate(tree);
+  } catch {
+    warnings.add("未対応の CSS を無効化しました。");
+    return "";
+  }
+}
+
+export function prepareMarpStyle(css: string, warnings: Set<string>): string {
+  // Reserve the compiled stylesheet's data URL exception for bundled theme icons.
+  return rewriteCss(css, "stylesheet", (url) => {
+    if (!/^data:/i.test(url)) return url;
+    warnings.add("文書の style に埋め込まれた画像 URL を省略しました。");
+    return "";
+  }, warnings);
+}
+
+/** Connect generated URLs to package files. The iframe CSP is the final network boundary. */
 export function connectMarpResources(html: string, css: string, baseDir: string, files: FileInfo[], warnings: Set<string>): { html: string; css: string } {
   const byPath = new Map(files.map((file) => [file.path, file]));
   const resolved = new Map<string, string>();
@@ -73,34 +105,12 @@ export function connectMarpResources(html: string, css: string, baseDir: string,
     resolved.set(url, data);
     return reserve(data);
   };
-  const rewriteCss = (value: string, context: "stylesheet" | "declarationList") => {
-    try {
-      const tree = parse(value, { context, parseCustomProperty: true });
-      walk(tree, {
-        enter(node: CssNode, item: ListItem<CssNode>, list: List<CssNode>) {
-          if (node.type === "Atrule" && ["import", "font-face"].includes(node.name.toLowerCase()) && item && list) { list.remove(item); return walk.skip; }
-          if (node.type === "Declaration") {
-            let raw = false;
-            walk(node.value, (child) => { if (child.type === "Raw") raw = true; });
-            if (raw && item && list) { list.remove(item); return walk.skip; }
-          }
-          // Bundled themes include fixed data-URL icons. No document stylesheet
-          // reaches this branch; inline document values always use image().
-          if (node.type === "Url" && !node.value.startsWith("#") && !(context === "stylesheet" && node.value.startsWith("data:image/"))) node.value = image(node.value);
-        },
-      });
-      return generate(tree);
-    } catch {
-      warnings.add("画像参照を含む未対応の CSS 値を無効化しました。");
-      return "";
-    }
-  };
   const document = new DOMParser().parseFromString(html, "text/html");
   for (const node of document.body.querySelectorAll("*")) {
     for (const attribute of [...node.attributes]) {
       if (attribute.name.startsWith("data-") && !attribute.name.startsWith("data-marpit") && !["data-slide-index", "data-paginate"].includes(attribute.name)) node.removeAttributeNode(attribute);
     }
-    if (node.hasAttribute("style")) node.setAttribute("style", rewriteCss(node.getAttribute("style")!, "declarationList"));
+    if (node.hasAttribute("style")) node.setAttribute("style", rewriteCss(node.getAttribute("style")!, "declarationList", image, warnings));
     for (const name of ["src", "href", "xlink:href"]) {
       const url = node.getAttribute(name);
       if (url === null) continue;
@@ -113,5 +123,8 @@ export function connectMarpResources(html: string, css: string, baseDir: string,
       }
     }
   }
-  return { html: document.body.innerHTML, css: rewriteCss(css, "stylesheet") };
+  return {
+    html: document.body.innerHTML,
+    css: rewriteCss(css, "stylesheet", (url) => url.startsWith("data:image/") ? url : image(url), warnings),
+  };
 }

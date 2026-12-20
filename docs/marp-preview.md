@@ -4,6 +4,19 @@
 
 標準の `default`・`gaia`・`uncover`、16:9・4:3、ページ番号、ヘッダー／フッター、クラス、背景、MathJax SVG 数式、パッケージ内の画像と SVG に対応します。[サンプル](../example/marp-example/slides.md) のフォルダをフォルダモードで開けます。原文、Document Model、manifest、Package／Folder の保存経路は変更しません。
 
+先頭の YAML frontmatter に `style` を書くと、プレビューと左右分割表示のスライドに CSS を適用できます。
+
+```markdown
+---
+marp: true
+style: |
+  section { font-size: 26px; }
+  h1 { color: #2563eb; }
+---
+
+# スライドの見出し
+```
+
 ## 責務と再利用
 
 - `DocumentPreview` は内容から形式を判定し、通常文書は既存の `MarkdownPreview` へ渡します。通常 Markdown の描画・印刷・精密スクロール同期は従来の実装を使用します。
@@ -16,7 +29,7 @@
 
 公開の `Marp.use`／markdown-it core ruler 拡張を使い、Marpit が作成した `marpit_slide_open` の `map[0]`（開始行）を読み取ります。行を UTF-16 文字オフセットへ変換し、次の開始位置を exclusive end とします。BOM・CRLF・絵文字、コードフェンス内の区切りをテストしています。
 
-このトークン名・map は Marpit の API ソースで説明されていますが、独立した安定版ソースマップ API ではありません。トークン構造への依存はこの一点に限定し、Core 4.4.0 と Marpit 3.2.3 を lockfile で固定しています。未知のテーマはテーマ存在判定と Marpit の型付き `renderStyle` 拡張点で default に戻します。アップデート時は原文対応・描画・安全性の契約テストを再実行します。単純な `---` の正規表現分割は使用しません。
+このトークン名・map は Marpit の API ソースで説明されていますが、独立した安定版ソースマップ API ではありません。Core 4.4.0 と Marpit 3.2.3 を lockfile で固定しています。未知のテーマはテーマ存在判定と Marpit の型付き `renderStyle` 拡張点で default に戻します。アップデート時は原文対応・描画・安全性の契約テストを再実行します。単純な `---` の正規表現分割は使用しません。
 
 エディターからは最初の十分に見える行ブロックの原文位置をスライドへ対応付けます。プレビューからは代表スライドの開始位置へ移動します。同じスライドは再同期せず、CodeMirror のプログラムによるスクロール反射を描画フレームで抑止します。本文と変換結果が一致しない debounce 中には古い位置表を適用しません。
 
@@ -26,7 +39,7 @@
 
 同じ iframe を更新間で再利用します。`sandbox="allow-scripts"` のみを許可し、`allow-same-origin`、フォーム、ポップアップ、親画面遷移は許可しません。固定の同梱補助コードのみ nonce 付き CSP で実行します。`default-src 'none'`、`connect-src 'none'`、`font-src 'none'`、`img-src data:` を指定します。親画面の CSP や Tauri 権限を緩和する変更はありません。
 
-文書 HTML は `html:false`、Marp の補助コードは `script:false` です。Phase 0 で `html:false` でも文書の `<style>` が CSS に追加される挙動を再現したため、公開 ruler API から `marpit_style_assign` を無効化します。`style:` ディレクティブも適用しません。MathJax SVG を固定して外部フォントを不要にし、CDN の絵文字画像を無効化します。CSS・テーマは同梱の標準テーマだけです。
+文書 HTML は `html:false`、Marp の補助コードは `script:false` です。`marpit_style_assign` を無効化し、検証済み YAML frontmatter の `style` だけを標準テーマに追加します。本文の `<style>` と HTML コメントの `style:` は適用対象外です。MathJax SVG を固定して外部フォントを不要にし、CDN の絵文字画像を無効化します。
 
 生成 HTML は DOMPurify を通します。Marp 自身が必要とする SVG `foreignObject` と HTML の接続だけを専用 purifier で許可し、パッケージ由来 SVG は既存のより厳しいサニタイズ（foreignObject・スクリプト・イベント・スタイルシートの除外）を維持します。SVG 内の非ローカル参照も削除します。
 
@@ -41,7 +54,7 @@
 - YAML は UTF-8 64 KiB まで。エイリアス・重複キー・不明なタグは拒否します。
 - 本文は 1,048,576 UTF-16 文字、500 スライドまで。ディレクティブ／URL 属性の値は 8192 文字までです。
 - 画像の入力表現は 8 MiB、data URL 展開量は重複参照も含め 24 MiB、送信 HTML/CSS は 32 MiB までです。容量超過は警告またはエラーになります。
-- 独自 CSS、任意 HTML、外部画像／フォント／CSS、Mermaid 直接描画、全画面発表、発表者モード、スライド印刷／エクスポートには対応しません。通常 Markdown の印刷は維持します。
+- 任意 HTML、外部画像／フォント／CSS、Mermaid 直接描画、全画面発表、発表者モード、スライド印刷／エクスポートには対応しません。通常 Markdown の印刷は維持します。
 - 数式は同梱 MathJax SVG を使います。Marp の自動フィッティング補助スクリプトは実行しないため、長すぎる内容は Markdown 側で調整してください。
 - 全文変換を行い、Worker・差分描画・永続キャッシュは導入していません。
 

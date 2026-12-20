@@ -56,13 +56,33 @@ test.each(["default", "gaia", "uncover"])("uses standard theme %s, 4:3, directiv
   expect(result.css).toContain("section");
 });
 
-test("ignores document styles, raw HTML and unknown themes", () => {
-  const result = renderMarp('---\nmarp: true\ntheme: unknown\nstyle: "section { --injected: 1 }"\n---\n<style>section { --evil: 1 }</style>\n\n<script>alert(1)</script>', "", []);
-  expect(result.css).not.toContain("--injected");
+test("applies frontmatter CSS while ignoring body styles, raw HTML and unknown themes", () => {
+  const result = renderMarp('---\nmarp: true\ntheme: unknown\nstyle: "section { --custom: 1 }"\n---\n<!-- style: "section { --comment: 1 }" -->\n\n<style>section { --evil: 1 }</style>\n\n<script>alert(1)</script>', "", []);
+  expect(result.css).toContain("--custom:1");
+  expect(result.css).not.toContain("--comment");
   expect(result.css).not.toContain("--evil");
+  expect(result.html).not.toContain("--custom");
+  expect(result.html).not.toContain("--style:");
   expect(result.html).not.toContain("<script");
   expect(result.warnings.join(" ")).toMatch(/theme|テーマ/);
   expect(result.warnings.join(" ")).toMatch(/style|スタイル/);
+});
+
+test("resolves package images used by frontmatter CSS and filters unsupported resources", () => {
+  const source = `---
+marp: true
+style: |
+  @import "https://invalid.test/style.css";
+  @font-face { font-family: Remote; src: url("https://invalid.test/font.woff2"); }
+  section { background-image: url("../images/%E5%9B%B3%201.png"); }
+  h1 { background-image: url("https://invalid.test/image.png"); }
+  p { background-image: url("data:image/png;base64,document-image"); }
+---
+# Styled slide`;
+  const result = renderMarp(source, "slides", [png]);
+  expect(result.css).toContain(`url(data:image/png;base64,${png.base64})`);
+  expect(result.css).not.toMatch(/invalid\.test|document-image|@import|font-family:Remote/);
+  expect(result.warnings).toHaveLength(2);
 });
 
 test("the last unknown theme falls back to default even after a valid theme", () => {
