@@ -12,7 +12,7 @@ MaCa Editorは、[Markdown Package Specification（mdpkg仕様）](https://githu
 
 Windows x64 用の `.exe` または `.msi`、macOS Apple Silicon 用の `.dmg`、Linux x86-64 用の AppImage・`.deb`・`.rpm` を配布しています。[MaCa Editor 最新版のダウンロード](https://github.com/mdpkg/MaCaEditor/releases/latest)
 
-v2.5.1 では Markdown のリンク・SVG 表示、アプリ全体の CSP、文書ファイルのアクセス認可を強化しました。従来の「最近使った文書」は、初回に再選択が必要になる場合があります。[v2.5.1 リリースノート](docs/releases/v2.5.1.md)
+v2.6.0 では、執筆中に「茶々入れ」の反応を受け取り、そこから AI チャットで会話を続けられます。Marp では YAML frontmatter の `style` がスライドに反映されます。[v2.6.0 リリースノート](docs/releases/v2.6.0.md)
 
 ## 主な機能
 

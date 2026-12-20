@@ -14,7 +14,7 @@ The name **MaCa** comes from **Ma**rkdown and **Ca**nvas. It combines Markdown d
 
 Installers are available for Windows x64 (`.exe` or `.msi`), macOS on Apple Silicon (`.dmg`), and Linux x86-64 (AppImage, `.deb`, or `.rpm`). [Download the latest MaCa Editor release](https://github.com/mdpkg/MaCaEditor/releases/latest)
 
-Version 2.5.1 hardens Markdown links, SVG rendering, application CSP and document file authorization. Existing recent documents may require native re-selection once. The instructions below use the Japanese labels shown in the app. [v2.5.1 release notes (Japanese)](docs/releases/v2.5.1.md)
+Version 2.6.0 adds opt-in reader reactions while writing, with the option to continue the conversation in AI Chat. Marp slides now support CSS in YAML frontmatter. The instructions below use the Japanese labels shown in the app. [v2.6.0 release notes (Japanese)](docs/releases/v2.6.0.md)
 
 ## Features
 
